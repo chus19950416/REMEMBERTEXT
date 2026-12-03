@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ameritek CRM | Gestión de Contactos y Módulo de Seguimiento</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        ameritek: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#1d4ed8',
+                            700: '#1e40af',
+                            800: '#1e3a8a',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Barras de desplazamiento discretas y limpias */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Estilos tipo hoja de cálculo de alta densidad */
+        .excel-sheet-table {
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .excel-sheet-table th {
+            position: sticky;
+            top: 0;
+            z-index: 15;
+            background-color: #f1f5f9;
+            border-right: 1px solid #cbd5e1;
+            border-bottom: 1px solid #94a3b8;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
+            padding: 4px 6px;
+            white-space: nowrap;
+            user-select: none;
+        }
+        .excel-sheet-table td {
+            border-right: 1px solid #e2e8f0;
+            border-bottom: 1px solid #cbd5e1;
+            height: 34px;
+            max-height: 34px;
+            padding: 2px 5px;
+            vertical-align: middle;
+            font-size: 11px;
+            line-height: 1.15;
+        }
+        .excel-sheet-table tr:nth-child(even) td {
+            background-color: #fafbfd;
+        }
+        .excel-sheet-table tr:hover td {
+            background-color: #eff6ff;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased h-screen overflow-hidden flex flex-col">
+
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- =====================================================================
+         1. CABECERA SUPERIOR COMPACTA (h-14)
+    ====================================================================== -->
+    <header class="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-30">
+        <!-- Marca Ameritek CRM -->
+        <div class="flex items-center gap-3 shrink-0">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-ameritek-600 to-ameritek-800 flex items-center justify-center text-white shadow-xs">
+                <i class="ph-bold ph-buildings text-lg"></i>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-base font-bold tracking-tight text-slate-900">AMERITEK</span>
+                <span class="px-2 py-0.5 text-[11px] font-bold bg-ameritek-100 text-ameritek-700 rounded-md">CRM</span>
+            </div>
+        </div>
+
+        <!-- 4 Indicadores KPI Resumidos en Píldoras Separadas -->
+        <div class="hidden md:flex items-center gap-3">
+            <!-- Total -->
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl">
+                <i class="ph-duotone ph-users-three text-ameritek-600 text-base"></i>
+                <span class="text-xs font-medium text-slate-500">Total:</span>
+                <span id="kpi-total" class="text-xs font-bold text-slate-900">0</span>
+            </div>
+
+            <!-- Tienda vs Digital -->
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-indigo-50/70 border border-indigo-200/80 rounded-xl">
+                <i class="ph-duotone ph-storefront text-indigo-600 text-base"></i>
+                <span class="text-xs font-medium text-indigo-900">Tienda:</span>
+                <span id="kpi-store" class="text-xs font-bold text-indigo-700">0</span>
+                <span class="text-indigo-200">|</span>
+                <span class="text-xs font-medium text-slate-500">Digital:</span>
+                <span id="kpi-digital" class="text-xs font-bold text-slate-700">0</span>
+            </div>
+
+            <!-- Seguimiento -->
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-amber-50/70 border border-amber-200/80 rounded-xl">
+                <i class="ph-duotone ph-chats-circle text-amber-600 text-base"></i>
+                <span class="text-xs font-medium text-amber-900">Seguimiento:</span>
+                <span id="kpi-active" class="text-xs font-bold text-amber-700">0</span>
+            </div>
+
+            <!-- Cerrados -->
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-emerald-50/70 border border-emerald-200/80 rounded-xl">
+                <i class="ph-duotone ph-check-circle text-emerald-600 text-base"></i>
+                <span class="text-xs font-medium text-emerald-900">Cerrados:</span>
+                <span id="kpi-won" class="text-xs font-bold text-emerald-700">0</span>
+                <span id="kpi-conversion" class="text-[11px] font-bold text-emerald-700 bg-white px-1.5 py-0.5 rounded-md border border-emerald-200">0%</span>
+            </div>
+        </div>
+
+        <!-- Botones de Acción Global -->
+        <div class="flex items-center gap-2.5 shrink-0">
+            <!-- Menú Datos / Respaldo -->
+            <div class="relative" id="tools-dropdown-container">
+                <button type="button" onclick="toggleToolsMenu()" class="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center gap-1.5 transition-colors">
+                    <i class="ph ph-database text-base text-slate-600"></i>
+                    <span class="hidden sm:inline">Datos / Respaldo</span>
+                    <i class="ph ph-caret-down text-xs"></i>
+                </button>
+                <div id="tools-menu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 fade-in">
+                    <div class="px-4 py-1.5 border-b border-slate-100">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Exportación y Respaldo</p>
+                    </div>
+                    <button type="button" onclick="exportToCSV()" class="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                        <i class="ph ph-file-csv text-emerald-600 text-base"></i> Exportar a Excel (CSV)
+                    </button>
+                    <button type="button" onclick="exportToJSON()" class="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                        <i class="ph ph-download-simple text-ameritek-600 text-base"></i> Descargar Respaldo (JSON)
+                    </button>
+                    <label class="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph ph-upload-simple text-amber-600 text-base"></i> Restaurar Respaldo (JSON)
+                        <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importFromJSON(event)">
+                    </label>
+                    <div class="my-1.5 border-t border-slate-100"></div>
+                    <button type="button" onclick="loadDemoData(true)" class="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                        <i class="ph ph-sparkle text-purple-600 text-base"></i> Cargar Ejemplos Ameritek
+                    </button>
+                    <button type="button" onclick="openConfirmClearModal()" class="w-full px-4 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2.5">
+                        <i class="ph ph-trash text-base"></i> Limpiar Base de Datos
+                    </button>
+                </div>
+            </div>
+
+            <!-- Botón Azul + Nuevo Contacto -->
+            <button type="button" onclick="openNewClientModal()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-ameritek-600 hover:bg-ameritek-700 active:bg-ameritek-800 rounded-xl shadow-xs flex items-center gap-1.5 transition-all">
+                <i class="ph-bold ph-plus text-sm"></i>
+                <span>Nuevo Contacto</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         2. CONTENIDO PRINCIPAL DE ANCHO COMPLETO (h-[calc(100vh-3.5rem)])
+    ====================================================================== -->
+    <main class="flex-1 flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-50/70">
+
+        <!-- Resumen KPI compacto exclusivo para móviles (<768px) -->
+        <div class="flex md:hidden items-center justify-around px-3 py-2 bg-white border-b border-slate-200 text-xs shrink-0">
+            <span>Total: <strong id="kpi-total-mobile">0</strong></span>
+            <span class="text-indigo-700">Tienda: <strong id="kpi-store-mobile">0</strong></span>
+            <span class="text-amber-700">Seg.: <strong id="kpi-active-mobile">0</strong></span>
+            <span class="text-emerald-700">Cerr.: <strong id="kpi-won-mobile">0</strong></span>
+        </div>
+
+        <!-- Barra de Herramientas Superior Fija -->
+        <div class="px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center gap-3 shrink-0">
+            <!-- Buscador Amplio -->
+            <div class="relative flex-1 min-w-[220px]">
+                <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base"></i>
+                <input type="text" id="search-input" oninput="applyFilters()" placeholder="Buscar cliente, teléfono, producto o nota..." class="w-full pl-10 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white transition-all">
+            </div>
+
+            <!-- Filtro Rápido por Canal -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold shrink-0">
+                <button type="button" onclick="setChannelFilter('ALL')" id="filter-channel-ALL" class="channel-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs transition-all">Todos</button>
+                <button type="button" onclick="setChannelFilter('Visita a Tienda')" id="filter-channel-STORE" class="channel-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center gap-1 transition-all">
+                    <i class="ph ph-storefront"></i> Tienda
+                </button>
+                <button type="button" onclick="setChannelFilter('DIGITAL')" id="filter-channel-DIGITAL" class="channel-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center gap-1 transition-all">
+                    <i class="ph ph-whatsapp-logo"></i> Digital
+                </button>
+            </div>
+
+            <!-- Filtro por Estado -->
+            <select id="status-filter" onchange="applyFilters()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-ameritek-500 shrink-0">
+                <option value="ALL">Todos los estados</option>
+                <option value="Nuevo / Primer Contacto">Nuevo / Primer Contacto</option>
+                <option value="En Seguimiento">En Seguimiento</option>
+                <option value="Cotización Enviada">Cotización Enviada</option>
+                <option value="En Proceso / Instalación">En Proceso / Instalación</option>
+                <option value="Cerrado / Ganado">Cerrado / Ganado</option>
+                <option value="No Interesado">No Interesado</option>
+            </select>
+
+            <!-- Toggle Vista Tarjetas vs Kanban -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70 shrink-0">
+                <button type="button" onclick="switchView('cards')" id="view-btn-cards" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-white text-ameritek-700 shadow-2xs transition-all" title="Vista de Tarjetas">
+                    <i class="ph-bold ph-rows"></i> <span>Tarjetas</span>
+                </button>
+                <button type="button" onclick="switchView('kanban')" id="view-btn-kanban" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-600 hover:text-slate-900 transition-all" title="Tablero Kanban">
+                    <i class="ph-bold ph-kanban"></i> <span>Kanban</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Área Desplazable de Contactos a Ancho Completo -->
+        <div class="flex-1 overflow-y-auto p-2 sm:p-3 bg-slate-100">
+            <div class="max-w-full mx-auto h-full flex flex-col">
+
+                <!-- VISTA 1: HOJA DE CÁLCULO COMPACTA TIPO EXCEL -->
+                <div id="cards-view" class="bg-white border border-slate-300 rounded-lg shadow-2xs overflow-hidden flex-1 flex flex-col min-h-0">
+                    <div class="overflow-auto flex-1">
+                        <table class="excel-sheet-table w-full min-w-[980px] text-left">
+                            <thead>
+                                <tr>
+                                    <th class="w-8 text-center">#</th>
+                                    <th class="w-[190px]">Cliente</th>
+                                    <th class="w-[125px]">Canal</th>
+                                    <th class="w-[155px]">Estado</th>
+                                    <th class="w-[145px]">Producto / Interés</th>
+                                    <th class="min-w-[240px]">Última Nota</th>
+                                    <th class="w-[115px] text-center">Tiempo WA</th>
+                                    <th class="w-[118px] text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="clients-cards-container">
+                                <!-- Filas tipo hoja de cálculo generadas dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Estado Vacío -->
+                    <div id="empty-state" class="hidden bg-white p-10 text-center flex-1 flex flex-col items-center justify-center">
+                        <div class="w-11 h-11 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mb-2.5">
+                            <i class="ph ph-folder-open text-xl"></i>
+                        </div>
+                        <h3 class="text-xs font-bold text-slate-800">No hay contactos que coincidan</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Ajusta los filtros de búsqueda o registra un nuevo cliente.</p>
+                        <button type="button" onclick="openNewClientModal()" class="mt-3 px-3.5 py-1.5 bg-ameritek-600 text-white text-xs font-semibold rounded-lg hover:bg-ameritek-700 transition-colors">
+                            + Nuevo Contacto
+                        </button>
+                    </div>
+                </div>
+
+                <!-- VISTA 2: TABLERO KANBAN -->
+                <div id="kanban-view" class="hidden h-full overflow-x-auto p-2">
+                    <div id="kanban-board" class="flex gap-4 h-full min-w-max pb-2">
+                        <!-- Columnas Kanban dinámicas -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         3. MÓDULO SEPARADO (VENTANA MODAL): DETALLE, PROCESO E HISTORIAL
+    ====================================================================== -->
+    <div id="contact-module-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-40 hidden flex items-center justify-center p-3 sm:p-5" onclick="handleBackdropClick(event)">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] border border-slate-200 flex flex-col overflow-hidden fade-in" onclick="event.stopPropagation()">
+
+            <!-- 1. Cabecera del Módulo de Contacto -->
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="module-avatar" class="w-11 h-11 rounded-full bg-ameritek-600 flex items-center justify-center font-bold text-sm text-white shrink-0">
+                        AM
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 id="module-name" class="text-base sm:text-lg font-bold truncate">Nombre del Cliente</h2>
+                            <span id="module-channel-pill" class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/10 text-slate-200">
+                                Canal
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-300 mt-0.5">
+                            <span id="module-phone-display" class="flex items-center gap-1">
+                                <i class="ph ph-phone text-slate-400"></i> +504 0000-0000
+                            </span>
+                            <span id="module-email-wrapper" class="hidden items-center gap-1">
+                                <span>•</span>
+                                <span id="module-email-display"></span>
+                            </span>
+                            <span class="hidden sm:inline text-slate-500">•</span>
+                            <span class="hidden sm:inline text-ameritek-300 font-medium" id="module-interest-display">Producto</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botones Editar, Eliminar y Cerrar Módulo -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="editCurrentClient()" class="px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white hover:bg-white/10 rounded-xl flex items-center gap-1.5 transition-colors" title="Editar datos del cliente">
+                        <i class="ph ph-pencil-simple text-base"></i>
+                        <span class="hidden sm:inline">Editar</span>
+                    </button>
+                    <button type="button" onclick="openDeleteClientConfirm()" class="p-2 text-slate-300 hover:text-rose-400 hover:bg-white/10 rounded-xl transition-colors" title="Eliminar contacto">
+                        <i class="ph ph-trash text-base"></i>
+                    </button>
+                    <button type="button" onclick="closeContactModule()" class="p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors" title="Cerrar módulo">
+                        <i class="ph-bold ph-x text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Acciones Rápidas de Contacto (WhatsApp y Llamar) -->
+            <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <button type="button" id="module-whatsapp-btn" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs transition-colors">
+                        <i class="ph-bold ph-whatsapp-logo text-sm"></i>
+                        <span>Escribir WhatsApp</span>
+                    </button>
+                    <a id="module-call-btn" href="#" class="px-3.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors">
+                        <i class="ph ph-phone text-sm"></i>
+                        <span>Llamar</span>
+                    </a>
+                </div>
+                <span id="module-wa-elapsed-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border">
+                    Sin escribir: 0h
+                </span>
+            </div>
+
+            <!-- 3. Barra Visual de Progreso del Proceso (Etapas Clicables) -->
+            <div class="px-5 py-3 bg-white border-b border-slate-200 shrink-0">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <i class="ph-bold ph-git-commit text-ameritek-600"></i> Progreso del Proceso (Clic para cambiar etapa)
+                    </span>
+                    <span id="module-current-status-label" class="text-xs font-bold text-ameritek-700">Estado</span>
+                </div>
+                <div id="process-stepper" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <!-- Pasos generados por JS -->
+                </div>
+            </div>
+
+            <!-- 4. Cuerpo Desplazable del Módulo: Formulario Detallado + Timeline Cronológico -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-5">
+
+                <!-- Formulario Detallado de Interacción -->
+                <div class="bg-ameritek-50/70 border border-ameritek-200/80 rounded-2xl p-4">
+                    <button type="button" onclick="toggleQuickForm()" class="w-full flex items-center justify-between text-left">
+                        <span class="text-xs font-bold text-ameritek-900 flex items-center gap-1.5">
+                            <i class="ph-bold ph-plus-circle text-ameritek-600 text-base"></i> Registrar Seguimiento Detallado
+                        </span>
+                        <i id="quick-form-chevron" class="ph-bold ph-caret-up text-xs text-ameritek-700 transition-transform"></i>
+                    </button>
+
+                    <form id="interaction-form" onsubmit="addInteraction(event)" class="mt-3 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo de Acción</label>
+                                <select id="interaction-type" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-ameritek-500">
+                                    <option value="WhatsApp enviado">💬 WhatsApp enviado</option>
+                                    <option value="Visita a tienda">🏪 Visita a tienda</option>
+                                    <option value="Llamada telefónica">📞 Llamada telefónica</option>
+                                    <option value="Cotización enviada">📄 Cotización enviada</option>
+                                    <option value="Nota interna">📌 Nota / Recordatorio</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Actualizar Estado</label>
+                                <select id="interaction-status" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-ameritek-500">
+                                    <option value="Nuevo / Primer Contacto">Nuevo / Primer Contacto</option>
+                                    <option value="En Seguimiento">En Seguimiento</option>
+                                    <option value="Cotización Enviada">Cotización Enviada</option>
+                                    <option value="En Proceso / Instalación">En Proceso / Instalación</option>
+                                    <option value="Cerrado / Ganado">Cerrado / Ganado</option>
+                                    <option value="No Interesado">No Interesado</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <textarea id="interaction-note" rows="2" required placeholder="Detalle de la conversación, acuerdos o próximos pasos..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-ameritek-500"></textarea>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-4 py-2 bg-ameritek-600 hover:bg-ameritek-700 text-white text-xs font-semibold rounded-xl shadow-2xs flex items-center gap-1.5 transition-colors">
+                                <i class="ph-bold ph-paper-plane-right"></i> Guardar en Historial
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Historial Cronológico (Timeline) -->
+                <div>
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="ph-bold ph-clock-counter-clockwise text-sm text-ameritek-600"></i> Historial de Contactos (<span id="module-history-count">0</span>)
+                        </h3>
+                        <span class="text-[11px] text-slate-400">Más reciente arriba</span>
+                    </div>
+                    <div id="timeline-container" class="relative pl-5 border-l-2 border-slate-200 space-y-3.5">
+                        <!-- Entradas del historial renderizadas por JS -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: NUEVO CONTACTO / EDITAR CONTACTO
+    ====================================================================== -->
+    <div id="client-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100 overflow-hidden fade-in" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-ameritek-100 text-ameritek-700 flex items-center justify-center">
+                        <i class="ph-bold ph-user-plus text-base"></i>
+                    </div>
+                    <h2 id="modal-form-title" class="text-base font-bold text-slate-800">Registrar Nuevo Contacto</h2>
+                </div>
+                <button type="button" onclick="closeClientModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+
+            <form id="client-form" onsubmit="saveClient(event)" class="p-5 space-y-4">
+                <input type="hidden" id="client-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tratamiento *</label>
+                        <select id="client-treatment" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white">
+                            <option value="señor">Señor</option>
+                            <option value="señora">Señora</option>
+                            <option value="señorita">Señorita</option>
+                            <option value="estimado">Estimado</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Cliente *</label>
+                        <input type="text" id="client-name" required placeholder="Ej. Carlos Mendoza" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp *</label>
+                        <input type="tel" id="client-phone" required placeholder="Ej. +504 9988-7766" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Canal de Origen *</label>
+                        <select id="client-channel" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white">
+                            <option value="Visita a Tienda">Visita a Tienda</option>
+                            <option value="WhatsApp / Mensaje">WhatsApp / Mensaje</option>
+                            <option value="Redes Sociales">Redes Sociales</option>
+                            <option value="Llamada">Llamada</option>
+                            <option value="Otro">Otro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Estado del Proceso *</label>
+                        <select id="client-status" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white">
+                            <option value="Nuevo / Primer Contacto">Nuevo / Primer Contacto</option>
+                            <option value="En Seguimiento">En Seguimiento</option>
+                            <option value="Cotización Enviada">Cotización Enviada</option>
+                            <option value="En Proceso / Instalación">En Proceso / Instalación</option>
+                            <option value="Cerrado / Ganado">Cerrado / Ganado</option>
+                            <option value="No Interesado">No Interesado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Producto / Interés *</label>
+                        <input type="text" id="client-interest" list="ameritek-products-list" required placeholder="Ej. Cámaras de Seguridad..." class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Correo / Red Social <span class="text-slate-400 font-normal">(Opcional)</span></label>
+                        <input type="text" id="client-email" placeholder="cliente@correo.com o @usuario" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white">
+                    </div>
+                </div>
+
+                <div id="initial-note-container">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Comentario Inicial <span class="text-slate-400 font-normal">(Opcional)</span></label>
+                    <textarea id="client-initial-note" rows="2" placeholder="¿Qué solicitó o qué nos dejó dicho el cliente?... (opcional)" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ameritek-500 focus:bg-white"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeClientModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-ameritek-600 hover:bg-ameritek-700 rounded-xl shadow-xs transition-colors">Guardar Contacto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Lista de sugerencias de productos frecuentes de Ameritek -->
+    <datalist id="ameritek-products-list">
+        <option value="Cámaras de Seguridad">
+        <option value="Laptops / PC">
+        <option value="Redes / Wi-Fi">
+        <option value="Impresoras">
+        <option value="Soporte Técnico">
+        <option value="Control de Acceso / Biométrico">
+        <option value="UPS / Respaldo Eléctrico">
+    </datalist>
+
+    <!-- =====================================================================
+         MODAL DE CONFIRMACIÓN (Reemplaza alert/confirm nativos)
+    ====================================================================== -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 fade-in" onclick="event.stopPropagation()">
+            <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-3.5">
+                <i class="ph-bold ph-warning text-xl"></i>
+            </div>
+            <h3 id="confirm-title" class="text-base font-bold text-slate-900">¿Estás seguro?</h3>
+            <p id="confirm-message" class="text-xs text-slate-500 mt-1.5 leading-relaxed">Esta acción no se puede deshacer.</p>
+            <div class="mt-5 flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">Cancelar</button>
+                <button type="button" id="confirm-action-btn" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         LÓGICA JAVASCRIPT DEL CRM AMERITEK
+    ====================================================================== -->
+    <script>
+        // 1. ESTADO GLOBAL Y CONFIGURACIÓN
+        const STORAGE_KEY = 'ameritek_crm_clients_v2';
+        let clients = [];
+        let currentChannelFilter = 'ALL';
+        let currentView = 'cards'; // 'cards' | 'kanban'
+        let activeModuleClientId = null;
+
+        const VALID_TREATMENTS = ['señor', 'señora', 'señorita', 'estimado'];
+
+        const TREATMENT_SALUTATION_MAP = {
+            'señor': 'Señor',
+            'señora': 'Señora',
+            'señorita': 'Señorita',
+            'estimado': 'Estimado'
+        };
+
+        /**
+         * Normaliza el tratamiento a un valor válido ('señor', 'señora', 'señorita', 'estimado').
+         */
+        function normalizeTreatment(value) {
+            const normalized = String(value || '').trim().toLowerCase();
+            return VALID_TREATMENTS.includes(normalized) ? normalized : 'señor';
+        }
+
+        /**
+         * Obtiene el saludo capitalizado correspondiente al tratamiento.
+         */
+        function getTreatmentSalutation(value) {
+            const normalized = normalizeTreatment(value);
+            return TREATMENT_SALUTATION_MAP[normalized] || 'Señor';
+        }
+
+        const STATUS_LIST = [
+            'Nuevo / Primer Contacto',
+            'En Seguimiento',
+            'Cotización Enviada',
+            'En Proceso / Instalación',
+            'Cerrado / Ganado',
+            'No Interesado'
+        ];
+
+        const CHANNEL_LIST = [
+            'Visita a Tienda',
+            'WhatsApp / Mensaje',
+            'Redes Sociales',
+            'Llamada',
+            'Otro'
+        ];
+
+        const PIPELINE_STEPS = [
+            { status: 'Nuevo / Primer Contacto', short: '1. Nuevo' },
+            { status: 'En Seguimiento', short: '2. Seguimiento' },
+            { status: 'Cotización Enviada', short: '3. Cotizado' },
+            { status: 'En Proceso / Instalación', short: '4. En Proceso' },
+            { status: 'Cerrado / Ganado', short: '5. Cerrado' }
+        ];
+
+        const STATUS_STYLES = {
+            'Nuevo / Primer Contacto': 'bg-blue-50 text-blue-700 border-blue-200',
+            'En Seguimiento': 'bg-amber-50 text-amber-700 border-amber-200',
+            'Cotización Enviada': 'bg-purple-50 text-purple-700 border-purple-200',
+            'En Proceso / Instalación': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            'Cerrado / Ganado': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            'No Interesado': 'bg-slate-100 text-slate-600 border-slate-200'
+        };
+
+        const CHANNEL_CONFIG = {
+            'Visita a Tienda': { icon: 'ph-storefront', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+            'WhatsApp / Mensaje': { icon: 'ph-whatsapp-logo', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+            'Redes Sociales': { icon: 'ph-share-network', color: 'bg-pink-50 text-pink-700 border-pink-200' },
+            'Llamada': { icon: 'ph-phone-call', color: 'bg-sky-50 text-sky-700 border-sky-200' },
+            'Otro': { icon: 'ph-globe', color: 'bg-slate-100 text-slate-700 border-slate-200' }
+        };
+
+        // 2. INICIALIZACIÓN
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+
+            // Cerrar menú desplegable al hacer clic fuera
+            document.addEventListener('click', (e) => {
+                const container = document.getElementById('tools-dropdown-container');
+                const menu = document.getElementById('tools-menu');
+                if (container && !container.contains(e.target)) {
+                    menu.classList.add('hidden');
+                }
+            });
+
+            // Cerrar módulo de contacto con tecla Escape
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (!document.getElementById('confirm-modal').classList.contains('hidden')) {
+                        closeConfirmModal();
+                    } else if (!document.getElementById('client-modal').classList.contains('hidden')) {
+                        closeClientModal();
+                    } else if (!document.getElementById('contact-module-modal').classList.contains('hidden')) {
+                        closeContactModule();
+                    }
+                }
+            });
+
+            // Actualizar contadores y orden de antigüedad cada minuto
+            setInterval(() => {
+                applyFilters();
+                if (activeModuleClientId) {
+                    const current = clients.find(c => c.id === activeModuleClientId);
+                    if (current) updateModuleElapsedBadge(current);
+                }
+            }, 60000);
+        });
+
+        /**
+         * Detecta si un tipo de interacción corresponde a un mensaje o WhatsApp enviado.
+         */
+        function isWhatsAppOrMessageType(typeValue) {
+            const typeText = String(typeValue || '').toLowerCase();
+            return typeText.includes('whatsapp') || typeText.includes('mensaje');
+        }
+
+        /**
+         * Normaliza de forma segura un registro de contacto para mantener compatibilidad
+         * con datos guardados anteriormente, respaldos JSON o ejemplos.
+         */
+        function sanitizeClientRecord(rawClient) {
+            const interactions = Array.isArray(rawClient?.interactions) ? rawClient.interactions : [];
+            const hasMessageInHistory = interactions.some(item => isWhatsAppOrMessageType(item?.type));
+
+            const hasWrittenWhatsApp = typeof rawClient?.hasWrittenWhatsApp === 'boolean'
+                ? rawClient.hasWrittenWhatsApp
+                : hasMessageInHistory;
+
+            const pinnedFirstContact = typeof rawClient?.pinnedFirstContact === 'boolean'
+                ? rawClient.pinnedFirstContact
+                : !hasWrittenWhatsApp;
+
+            return {
+                ...rawClient,
+                treatment: normalizeTreatment(rawClient?.treatment),
+                hasWrittenWhatsApp,
+                pinnedFirstContact,
+                lastWhatsAppAt: rawClient?.lastWhatsAppAt || interactions[0]?.date || rawClient?.createdAt || new Date().toISOString(),
+                interactions
+            };
+        }
+
+        /**
+         * Indica si un contacto sigue fijado arriba en espera de su primer WhatsApp.
+         */
+        function isPendingFirstWhatsApp(client) {
+            if (!client) return false;
+            if (client.hasWrittenWhatsApp === true) return false;
+            return client.pinnedFirstContact === true || client.hasWrittenWhatsApp === false;
+        }
+
+        /**
+         * Marca a un contacto como ya contactado por WhatsApp para que deje de estar
+         * fijado arriba y pase a ordenarse según su tiempo transcurrido.
+         */
+        function markWhatsAppWritten(client, isoDate) {
+            if (!client) return;
+            client.hasWrittenWhatsApp = true;
+            client.pinnedFirstContact = false;
+            if (isoDate) {
+                client.lastWhatsAppAt = isoDate;
+            }
+        }
+
+        /**
+         * Resuelve la fecha de referencia de última escritura para un contacto.
+         * Prioridad:
+         * 1) `client.lastWhatsAppAt`
+         * 2) Interacción más reciente de tipo mensaje / WhatsApp
+         * 3) `client.interactions[0]?.date` o `client.createdAt`
+         */
+        function getLastWrittenDate(client) {
+            try {
+                if (!client) return 0;
+
+                if (client.lastWhatsAppAt) {
+                    const ts = new Date(client.lastWhatsAppAt).getTime();
+                    if (!Number.isNaN(ts)) return ts;
+                }
+
+                if (Array.isArray(client.interactions) && client.interactions.length > 0) {
+                    const messageInteraction = client.interactions.find(item => isWhatsAppOrMessageType(item?.type));
+
+                    if (messageInteraction && messageInteraction.date) {
+                        const msgTs = new Date(messageInteraction.date).getTime();
+                        if (!Number.isNaN(msgTs)) return msgTs;
+                    }
+
+                    const fallbackInteractionDate = client.interactions[0]?.date;
+                    if (fallbackInteractionDate) {
+                        const interTs = new Date(fallbackInteractionDate).getTime();
+                        if (!Number.isNaN(interTs)) return interTs;
+                    }
+                }
+
+                if (client.createdAt) {
+                    const createdTs = new Date(client.createdAt).getTime();
+                    if (!Number.isNaN(createdTs)) return createdTs;
+                }
+
+                return 0;
+            } catch (err) {
+                console.error('Error al calcular última fecha de escritura:', err);
+                return 0;
+            }
+        }
+
+        /**
+         * Ordena un arreglo de contactos:
+         * 1) Primero los contactos nuevos pendientes de su primer WhatsApp (`pinnedFirstContact === true` / `hasWrittenWhatsApp === false`),
+         *    con los más recientes creados hasta arriba.
+         * 2) Luego los ya contactados por WhatsApp, ordenados de MAYOR a MENOR tiempo transcurrido
+         *    desde que se les escribió (timestamps más antiguos primero).
+         */
+        function sortClientsByLongestElapsed(list) {
+            return [...list].sort((a, b) => {
+                const pendingA = isPendingFirstWhatsApp(a);
+                const pendingB = isPendingFirstWhatsApp(b);
+
+                if (pendingA && !pendingB) return -1;
+                if (!pendingA && pendingB) return 1;
+
+                if (pendingA && pendingB) {
+                    const createdA = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+                    const createdB = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+                    return createdB - createdA;
+                }
+
+                const tsA = getLastWrittenDate(a);
+                const tsB = getLastWrittenDate(b);
+                if (tsA !== tsB) {
+                    return tsA - tsB;
+                }
+                const createdA = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+                const createdB = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+                return createdA - createdB;
+            });
+        }
+
+        function loadFromStorage() {
+            const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ameritek_crm_clients_v1');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    clients = Array.isArray(parsed) ? parsed.map(c => sanitizeClientRecord(c)) : [];
+                } catch (e) {
+                    console.error('Error al cargar almacenamiento:', e);
+                    clients = [];
+                }
+            } else {
+                loadDemoData(false);
+                return;
+            }
+            refreshUI();
+        }
+
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(clients));
+            refreshUI();
+        }
+
+        function loadDemoData(showNotification = true) {
+            const now = new Date();
+            const hoursAgo = (h) => new Date(now.getTime() - h * 3600000).toISOString();
+
+            clients = [
+                {
+                    id: 'cli-101',
+                    treatment: 'señor',
+                    name: 'Roberto Hernández',
+                    phone: '+504 9845-2210',
+                    email: 'rhernandez@constructora.hn',
+                    channel: 'Visita a Tienda',
+                    status: 'Cotización Enviada',
+                    interest: 'Cámaras de Seguridad',
+                    createdAt: hoursAgo(96),
+                    lastWhatsAppAt: hoursAgo(82),
+                    hasWrittenWhatsApp: true,
+                    pinnedFirstContact: false,
+                    interactions: [
+                        {
+                            id: 'int-2',
+                            date: hoursAgo(82),
+                            type: 'Cotización enviada',
+                            note: 'Se envió cotización de kit 8 cámaras Hikvision + instalación en bodega de Tegucigalpa.',
+                            statusAfter: 'Cotización Enviada'
+                        },
+                        {
+                            id: 'int-1',
+                            date: hoursAgo(96),
+                            type: 'Visita a tienda',
+                            note: 'Visitó la tienda física consultando opciones de videovigilancia exterior.',
+                            statusAfter: 'Nuevo / Primer Contacto'
+                        }
+                    ]
+                },
+                {
+                    id: 'cli-102',
+                    treatment: 'señorita',
+                    name: 'Andrea Mejía',
+                    phone: '+504 3312-8890',
+                    email: '@andreamejia_arq',
+                    channel: 'WhatsApp / Mensaje',
+                    status: 'En Seguimiento',
+                    interest: 'Laptops / PC',
+                    createdAt: hoursAgo(48),
+                    lastWhatsAppAt: hoursAgo(30),
+                    hasWrittenWhatsApp: true,
+                    pinnedFirstContact: false,
+                    interactions: [
+                        {
+                            id: 'int-4',
+                            date: hoursAgo(30),
+                            type: 'WhatsApp enviado',
+                            note: 'Se compartieron 2 modelos con tarjeta gráfica dedicada. Dijo que pasará mañana por la tienda.',
+                            statusAfter: 'En Seguimiento'
+                        },
+                        {
+                            id: 'int-3',
+                            date: hoursAgo(48),
+                            type: 'WhatsApp enviado',
+                            note: 'Escribió consultando disponibilidad de estaciones de trabajo para arquitectura.',
+                            statusAfter: 'Nuevo / Primer Contacto'
+                        }
+                    ]
+                },
+                {
+                    id: 'cli-103',
+                    treatment: 'estimado',
+                    name: 'Clínica Dental Sonrisas',
+                    phone: '+504 2234-5500',
+                    email: 'admin@clinicasonrisas.hn',
+                    channel: 'Visita a Tienda',
+                    status: 'Cerrado / Ganado',
+                    interest: 'Redes / Wi-Fi',
+                    createdAt: hoursAgo(96),
+                    lastWhatsAppAt: hoursAgo(4),
+                    hasWrittenWhatsApp: true,
+                    pinnedFirstContact: false,
+                    interactions: [
+                        {
+                            id: 'int-6',
+                            date: hoursAgo(4),
+                            type: 'WhatsApp enviado',
+                            note: 'Confirmó que la red Wi-Fi Mesh quedó operando sin cortes en todos los consultorios.',
+                            statusAfter: 'Cerrado / Ganado'
+                        },
+                        {
+                            id: 'int-5',
+                            date: hoursAgo(96),
+                            type: 'Visita a tienda',
+                            note: 'El Dr. López solicitó solución para cobertura de internet empresarial.',
+                            statusAfter: 'Nuevo / Primer Contacto'
+                        }
+                    ]
+                },
+                {
+                    id: 'cli-104',
+                    treatment: 'señor',
+                    name: 'Luis Fernando Castro',
+                    phone: '+504 8876-4321',
+                    email: '',
+                    channel: 'Redes Sociales',
+                    status: 'Nuevo / Primer Contacto',
+                    interest: 'Impresoras',
+                    createdAt: hoursAgo(2),
+                    lastWhatsAppAt: hoursAgo(2),
+                    hasWrittenWhatsApp: true,
+                    pinnedFirstContact: false,
+                    interactions: [
+                        {
+                            id: 'int-7',
+                            date: hoursAgo(2),
+                            type: 'Nota interna',
+                            note: 'Comentó en Instagram pidiendo precio de impresora multifuncional con sistema continuo.',
+                            statusAfter: 'Nuevo / Primer Contacto'
+                        }
+                    ]
+                }
+            ];
+
+            saveToStorage();
+            document.getElementById('tools-menu').classList.add('hidden');
+            if (showNotification) {
+                showToast('Datos de ejemplo cargados', 'success');
+            }
+        }
+
+        // 3. ACTUALIZACIÓN DE UI Y KPIS
+        function refreshUI() {
+            updateKPIs();
+            applyFilters();
+            if (activeModuleClientId) {
+                const stillExists = clients.find(c => c.id === activeModuleClientId);
+                if (stillExists) {
+                    renderContactModule(stillExists);
+                } else {
+                    closeContactModule();
+                }
+            }
+        }
+
+        function updateKPIs() {
+            const total = clients.length;
+            const storeCount = clients.filter(c => c.channel === 'Visita a Tienda').length;
+            const digitalCount = total - storeCount;
+            const activeCount = clients.filter(c =>
+                ['Nuevo / Primer Contacto', 'En Seguimiento', 'Cotización Enviada', 'En Proceso / Instalación'].includes(c.status)
+            ).length;
+            const wonCount = clients.filter(c => c.status === 'Cerrado / Ganado').length;
+            const conversion = total > 0 ? Math.round((wonCount / total) * 100) : 0;
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-store').textContent = storeCount;
+            document.getElementById('kpi-digital').textContent = digitalCount;
+            document.getElementById('kpi-active').textContent = activeCount;
+            document.getElementById('kpi-won').textContent = wonCount;
+            document.getElementById('kpi-conversion').textContent = `${conversion}%`;
+
+            // Móvil
+            document.getElementById('kpi-total-mobile').textContent = total;
+            document.getElementById('kpi-store-mobile').textContent = storeCount;
+            document.getElementById('kpi-active-mobile').textContent = activeCount;
+            document.getElementById('kpi-won-mobile').textContent = wonCount;
+        }
+
+        // 4. FILTROS Y VISTAS
+        function setChannelFilter(channel) {
+            currentChannelFilter = channel;
+            document.querySelectorAll('.channel-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-slate-900', 'shadow-2xs');
+                btn.classList.add('text-slate-600');
+            });
+
+            const activeBtnId = channel === 'ALL' ? 'filter-channel-ALL' :
+                                channel === 'Visita a Tienda' ? 'filter-channel-STORE' : 'filter-channel-DIGITAL';
+            const activeBtn = document.getElementById(activeBtnId);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-white', 'text-slate-900', 'shadow-2xs');
+                activeBtn.classList.remove('text-slate-600');
+            }
+            applyFilters();
+        }
+
+        function switchView(view) {
+            currentView = view;
+            const cardsView = document.getElementById('cards-view');
+            const kanbanView = document.getElementById('kanban-view');
+            const btnCards = document.getElementById('view-btn-cards');
+            const btnKanban = document.getElementById('view-btn-kanban');
+
+            if (view === 'cards') {
+                cardsView.classList.remove('hidden');
+                kanbanView.classList.add('hidden');
+                btnCards.classList.add('bg-white', 'text-ameritek-700', 'shadow-2xs');
+                btnCards.classList.remove('text-slate-600');
+                btnKanban.classList.remove('bg-white', 'text-ameritek-700', 'shadow-2xs');
+                btnKanban.classList.add('text-slate-600');
+            } else {
+                cardsView.classList.add('hidden');
+                kanbanView.classList.remove('hidden');
+                btnKanban.classList.add('bg-white', 'text-ameritek-700', 'shadow-2xs');
+                btnKanban.classList.remove('text-slate-600');
+                btnCards.classList.remove('bg-white', 'text-ameritek-700', 'shadow-2xs');
+                btnCards.classList.add('text-slate-600');
+            }
+            applyFilters();
+        }
+
+        function getFilteredClients() {
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('status-filter').value;
+
+            const filtered = clients.filter(client => {
+                if (currentChannelFilter === 'Visita a Tienda' && client.channel !== 'Visita a Tienda') return false;
+                if (currentChannelFilter === 'DIGITAL' && client.channel === 'Visita a Tienda') return false;
+                if (statusFilter !== 'ALL' && client.status !== statusFilter) return false;
+
+                if (query) {
+                    const lastNote = client.interactions.length > 0 ? client.interactions[0].note.toLowerCase() : '';
+                    return (
+                        client.name.toLowerCase().includes(query) ||
+                        client.phone.toLowerCase().includes(query) ||
+                        client.interest.toLowerCase().includes(query) ||
+                        lastNote.includes(query)
+                    );
+                }
+                return true;
+            });
+
+            // Ordenar contactos nuevos pendientes de primer WhatsApp arriba y luego por mayor tiempo transcurrido
+            return sortClientsByLongestElapsed(filtered);
+        }
+
+        function applyFilters() {
+            const filtered = getFilteredClients();
+            if (currentView === 'cards') {
+                renderCards(filtered);
+            } else {
+                renderKanban(filtered);
+            }
+        }
+
+        // =====================================================================
+        // RENDERIZADO DE FILAS COMPACTAS TIPO HOJA DE EXCEL
+        // =====================================================================
+        function renderCards(list) {
+            const container = document.getElementById('clients-cards-container');
+            const emptyState = document.getElementById('empty-state');
+            const tableWrapper = container ? container.closest('table') : null;
+            container.innerHTML = '';
+
+            if (!Array.isArray(list) || list.length === 0) {
+                if (tableWrapper) tableWrapper.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            if (tableWrapper) tableWrapper.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            const orderedList = sortClientsByLongestElapsed(list);
+
+            orderedList.forEach((client, index) => {
+                const lastInteraction = (Array.isArray(client.interactions) && client.interactions[0])
+                    ? client.interactions[0]
+                    : { note: 'Sin comentarios registrados', date: client.createdAt };
+                const channelCfg = CHANNEL_CONFIG[client.channel] || CHANNEL_CONFIG['Otro'];
+                const statusBadge = STATUS_STYLES[client.status] || 'bg-slate-100 text-slate-700 border-slate-200';
+                const pendingFirstWA = isPendingFirstWhatsApp(client);
+                const lastWrittenTs = getLastWrittenDate(client);
+                const waCounter = pendingFirstWA
+                    ? {
+                        label: 'Nuevo • Sin WA',
+                        badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+                        icon: 'ph-sparkle'
+                    }
+                    : getWhatsAppElapsedInfo(lastWrittenTs ? new Date(lastWrittenTs).toISOString() : null);
+
+                const row = document.createElement('tr');
+                row.className = 'cursor-pointer transition-colors';
+
+                row.onclick = (e) => {
+                    if (e.target.closest('.no-card-click')) return;
+                    openContactModule(client.id);
+                };
+
+                row.innerHTML = `
+                    <!-- Fila # -->
+                    <td class="text-center font-mono text-[10px] font-semibold text-slate-400 bg-slate-50/80 select-none">
+                        ${index + 1}
+                    </td>
+
+                    <!-- Cliente en 1 línea compacta (teléfono oculto en la vista principal) -->
+                    <td class="max-w-[190px]">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="w-5 h-5 rounded bg-ameritek-100 text-ameritek-700 font-bold text-[9px] flex items-center justify-center shrink-0">
+                                ${getInitials(client.name)}
+                            </span>
+                            <span class="font-bold text-[11px] text-slate-900 truncate" title="${escapeHTML(client.name)}">${escapeHTML(client.name)}</span>
+                        </div>
+                    </td>
+
+                    <!-- Selector de Canal compacto -->
+                    <td class="no-card-click">
+                        <select
+                            aria-label="Canal de origen"
+                            onchange="inlineUpdateField('${client.id}', 'channel', this.value)"
+                            class="w-full h-[24px] cursor-pointer px-1.5 rounded text-[10px] font-semibold border outline-none truncate ${channelCfg.color}"
+                        >
+                            ${CHANNEL_LIST.map(ch => `
+                                <option value="${ch}" ${client.channel === ch ? 'selected' : ''} class="bg-white text-slate-800 font-medium">${ch}</option>
+                            `).join('')}
+                        </select>
+                    </td>
+
+                    <!-- Selector de Estado del Proceso compacto -->
+                    <td class="no-card-click">
+                        <select
+                            aria-label="Estado del proceso"
+                            onchange="inlineUpdateStatus('${client.id}', this.value)"
+                            class="w-full h-[24px] cursor-pointer px-1.5 rounded text-[10px] font-semibold border outline-none truncate ${statusBadge}"
+                        >
+                            ${STATUS_LIST.map(st => `
+                                <option value="${st}" ${client.status === st ? 'selected' : ''} class="bg-white text-slate-800 font-medium">${st}</option>
+                            `).join('')}
+                        </select>
+                    </td>
+
+                    <!-- Producto / Interés editable en línea -->
+                    <td class="no-card-click">
+                        <input
+                            type="text"
+                            aria-label="Producto o interés"
+                            list="ameritek-products-list"
+                            value="${escapeHTML(client.interest)}"
+                            onchange="inlineUpdateField('${client.id}', 'interest', this.value)"
+                            placeholder="Producto..."
+                            class="w-full h-[24px] px-1.5 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-ameritek-500 rounded text-[11px] font-medium text-slate-800 outline-none truncate"
+                        />
+                    </td>
+
+                    <!-- Última Nota en 1 sola línea truncada con fecha relativa -->
+                    <td class="max-w-[320px]" title="${escapeHTML(lastInteraction.note)}">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-[10px] font-semibold text-slate-400 shrink-0">[${formatRelativeDate(lastInteraction.date)}]</span>
+                            <span class="text-[11px] text-slate-700 truncate">${escapeHTML(lastInteraction.note)}</span>
+                        </div>
+                    </td>
+
+                    <!-- Contador de Tiempo desde último WhatsApp -->
+                    <td class="text-center whitespace-nowrap">
+                        <span title="${pendingFirstWA ? 'Contacto nuevo pendiente de primer mensaje por WhatsApp' : 'Tiempo transcurrido desde que se le escribió'}" class="inline-flex items-center justify-center gap-1 h-[22px] px-1.5 rounded text-[10px] font-semibold border whitespace-nowrap ${waCounter.badgeClass}">
+                            <i class="ph-bold ${waCounter.icon} text-[10px]"></i>
+                            <span>${waCounter.label}</span>
+                        </span>
+                    </td>
+
+                    <!-- Acciones compactas: WhatsApp + Módulo/Historial -->
+                    <td class="no-card-click text-center whitespace-nowrap">
+                        <div class="inline-flex items-center justify-center gap-1">
+                            <button
+                                type="button"
+                                onclick="event.stopPropagation(); triggerDirectWhatsApp('${client.id}')"
+                                title="Abrir WhatsApp y marcar como contactado"
+                                class="h-[24px] px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                            >
+                                <i class="ph-bold ph-whatsapp-logo text-xs"></i>
+                                <span>WA</span>
+                            </button>
+                            <button
+                                type="button"
+                                onclick="event.stopPropagation(); openContactModule('${client.id}')"
+                                title="Ver historial / Módulo de seguimiento"
+                                class="h-[24px] px-1.5 rounded bg-ameritek-50 hover:bg-ameritek-100 text-ameritek-700 border border-ameritek-200 text-[10px] font-semibold inline-flex items-center justify-center transition-colors"
+                            >
+                                <i class="ph-bold ph-clock-counter-clockwise text-xs"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // =====================================================================
+        // FUNCIONES DE ACCIÓN EN CADA TARJETA
+        // =====================================================================
+        function getWhatsAppElapsedInfo(isoDate) {
+            if (!isoDate) {
+                return {
+                    label: 'Sin registro',
+                    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+                    icon: 'ph-clock'
+                };
+            }
+            const parsedTime = new Date(isoDate).getTime();
+            if (Number.isNaN(parsedTime)) {
+                return {
+                    label: 'Sin registro',
+                    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+                    icon: 'ph-clock'
+                };
+            }
+            const diffMs = Math.max(0, Date.now() - parsedTime);
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMins / 60);
+            const diffDays = Math.floor(diffHours / 24);
+
+            let label = '';
+            if (diffMins < 1) {
+                label = 'Escrito hace 0m';
+            } else if (diffMins < 60) {
+                label = `Escrito hace ${diffMins}m`;
+            } else if (diffHours < 24) {
+                label = `Escrito hace ${diffHours}h`;
+            } else if (diffDays === 1) {
+                label = 'Sin escribir: 1d';
+            } else {
+                label = `Sin escribir: ${diffDays}d`;
+            }
+
+            if (diffHours < 24) {
+                return {
+                    label,
+                    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    icon: 'ph-check-circle'
+                };
+            } else if (diffDays <= 3) {
+                return {
+                    label,
+                    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+                    icon: 'ph-clock-countdown'
+                };
+            } else {
+                return {
+                    label,
+                    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+                    icon: 'ph-warning-circle'
+                };
+            }
+        }
+
+        function triggerDirectWhatsApp(clientId) {
+            const idx = clients.findIndex(c => c.id === clientId);
+            if (idx === -1) return;
+
+            const client = clients[idx];
+            const now = new Date().toISOString();
+
+            markWhatsAppWritten(client, now);
+            client.interactions.unshift({
+                id: 'int-' + Date.now(),
+                date: now,
+                type: 'WhatsApp enviado',
+                note: 'Se inició contacto directo por WhatsApp (contador reiniciado a 0).',
+                statusAfter: client.status
+            });
+
+            saveToStorage();
+            showToast(`Contador reiniciado • Abriendo WhatsApp de ${client.name}`, 'success');
+
+            const cleanPhone = String(client.phone || '').replace(/[^0-9]/g, '');
+            const salutation = getTreatmentSalutation(client.treatment);
+            const defaultMsg = encodeURIComponent(`Hola ${salutation} ${client.name}, le saludamos de Ameritek respecto a tu consulta sobre ${client.interest}.`);
+            window.open(`https://wa.me/${cleanPhone}?text=${defaultMsg}`, '_blank');
+        }
+
+        function inlineAddComment(event, clientId) {
+            event.preventDefault();
+            const input = document.getElementById(`quick-comment-input-${clientId}`);
+            if (!input) return;
+
+            const text = input.value.trim();
+            if (!text) return;
+
+            const idx = clients.findIndex(c => c.id === clientId);
+            if (idx === -1) return;
+
+            clients[idx].interactions.unshift({
+                id: 'int-' + Date.now(),
+                date: new Date().toISOString(),
+                type: 'Nota rápida',
+                note: text,
+                statusAfter: clients[idx].status
+            });
+
+            input.value = '';
+            saveToStorage();
+            showToast('Nota guardada en el historial', 'success');
+        }
+
+        function inlineUpdateField(clientId, field, value) {
+            const trimmed = value.trim();
+            if (!trimmed) return;
+
+            const idx = clients.findIndex(c => c.id === clientId);
+            if (idx === -1 || clients[idx][field] === trimmed) return;
+
+            clients[idx][field] = trimmed;
+            saveToStorage();
+            showToast('Información actualizada', 'info');
+        }
+
+        function inlineUpdateStatus(clientId, newStatus) {
+            const idx = clients.findIndex(c => c.id === clientId);
+            if (idx === -1 || clients[idx].status === newStatus) return;
+
+            clients[idx].status = newStatus;
+            clients[idx].interactions.unshift({
+                id: 'int-' + Date.now(),
+                date: new Date().toISOString(),
+                type: 'Cambio de estado',
+                note: `Estado actualizado a "${newStatus}".`,
+                statusAfter: newStatus
+            });
+
+            saveToStorage();
+            showToast(`Estado: ${newStatus}`, 'info');
+        }
+
+        // =====================================================================
+        // RENDERIZADO DE VISTA KANBAN
+        // =====================================================================
+        function renderKanban(list) {
+            const board = document.getElementById('kanban-board');
+            board.innerHTML = '';
+
+            STATUS_LIST.forEach(status => {
+                const columnClients = sortClientsByLongestElapsed(
+                    list.filter(c => c.status === status)
+                );
+                const statusBadge = STATUS_STYLES[status];
+
+                const col = document.createElement('div');
+                col.className = 'w-72 bg-slate-200/60 rounded-2xl p-3 flex flex-col h-full border border-slate-200';
+                col.innerHTML = `
+                    <div class="flex items-center justify-between px-1 pb-2.5 shrink-0">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${statusBadge}">${status}</span>
+                        <span class="text-xs font-bold text-slate-600 bg-white px-2.5 py-0.5 rounded-full shadow-2xs">${columnClients.length}</span>
+                    </div>
+                    <div class="space-y-2.5 overflow-y-auto flex-1 pr-0.5">
+                        ${columnClients.length === 0 ? `
+                            <div class="text-center py-8 text-xs text-slate-400 border border-dashed border-slate-300 rounded-xl">
+                                Sin contactos
+                            </div>
+                        ` : columnClients.map(client => {
+                            const lastNote = client.interactions[0] ? client.interactions[0].note : '';
+                            const channelCfg = CHANNEL_CONFIG[client.channel] || CHANNEL_CONFIG['Otro'];
+                            const pendingFirstWA = isPendingFirstWhatsApp(client);
+                            const lastWrittenTs = getLastWrittenDate(client);
+                            const waInfo = pendingFirstWA
+                                ? {
+                                    label: 'Nuevo • Sin WA',
+                                    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200'
+                                }
+                                : getWhatsAppElapsedInfo(lastWrittenTs ? new Date(lastWrittenTs).toISOString() : null);
+                            return `
+                                <div onclick="openContactModule('${client.id}')" class="p-3.5 rounded-2xl border bg-white border-slate-200 hover:border-ameritek-400 shadow-2xs cursor-pointer transition-all space-y-2">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <h4 class="font-bold text-xs text-slate-900 leading-snug">${escapeHTML(client.name)}</h4>
+                                        <span class="p-1 rounded-lg text-xs shrink-0 ${channelCfg.color}" title="${escapeHTML(client.channel)}">
+                                            <i class="ph-bold ${channelCfg.icon}"></i>
+                                        </span>
+                                    </div>
+                                    <p class="text-xs font-semibold text-ameritek-700 truncate">${escapeHTML(client.interest)}</p>
+                                    <p class="text-[11px] text-slate-500 line-clamp-2 bg-slate-50 p-2 rounded-xl">"${escapeHTML(lastNote)}"</p>
+                                    <div class="flex items-center justify-between pt-1 text-[11px]">
+                                        <span class="px-2 py-0.5 rounded-md font-semibold border ${waInfo.badgeClass}">${waInfo.label}</span>
+                                        <span class="font-semibold text-ameritek-600">Módulo →</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                board.appendChild(col);
+            });
+        }
+
+        // =====================================================================
+        // 5. MÓDULO MODAL SEPARADO: DETALLE, PROCESO E HISTORIAL CRONOLÓGICO
+        // =====================================================================
+        function openContactModule(id) {
+            const client = clients.find(c => c.id === id);
+            if (!client) return;
+
+            activeModuleClientId = id;
+            renderContactModule(client);
+
+            const modal = document.getElementById('contact-module-modal');
+            modal.classList.remove('hidden');
+        }
+
+        function closeContactModule() {
+            activeModuleClientId = null;
+            document.getElementById('contact-module-modal').classList.add('hidden');
+        }
+
+        function handleBackdropClick(event) {
+            if (event.target.id === 'contact-module-modal') {
+                closeContactModule();
+            }
+        }
+
+        function updateModuleElapsedBadge(client) {
+            if (isPendingFirstWhatsApp(client)) {
+                const badge = document.getElementById('module-wa-elapsed-badge');
+                badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-lg border bg-sky-50 text-sky-700 border-sky-200';
+                badge.textContent = 'Nuevo • Sin WA';
+                return;
+            }
+            const lastWrittenTs = getLastWrittenDate(client);
+            const waInfo = getWhatsAppElapsedInfo(lastWrittenTs ? new Date(lastWrittenTs).toISOString() : null);
+            const badge = document.getElementById('module-wa-elapsed-badge');
+            badge.className = `text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${waInfo.badgeClass}`;
+            badge.textContent = waInfo.label;
+        }
+
+        function renderContactModule(client) {
+            document.getElementById('module-avatar').textContent = getInitials(client.name);
+            document.getElementById('module-name').textContent = client.name;
+            document.getElementById('module-channel-pill').textContent = client.channel;
+            document.getElementById('module-phone-display').innerHTML = `<i class="ph ph-phone text-slate-400"></i> ${escapeHTML(client.phone)}`;
+            document.getElementById('module-interest-display').textContent = `Interés: ${client.interest}`;
+
+            const emailWrapper = document.getElementById('module-email-wrapper');
+            if (client.email) {
+                emailWrapper.classList.remove('hidden');
+                emailWrapper.classList.add('inline-flex');
+                document.getElementById('module-email-display').textContent = client.email;
+            } else {
+                emailWrapper.classList.add('hidden');
+                emailWrapper.classList.remove('inline-flex');
+            }
+
+            const waBtn = document.getElementById('module-whatsapp-btn');
+            waBtn.onclick = () => triggerDirectWhatsApp(client.id);
+            document.getElementById('module-call-btn').href = `tel:${client.phone}`;
+            updateModuleElapsedBadge(client);
+
+            // Barra visual del proceso
+            renderProcessStepper(client);
+
+            // Sincronizar selector de estado en el formulario detallado
+            document.getElementById('interaction-status').value = client.status;
+            document.getElementById('interaction-note').value = '';
+
+            // Historial cronológico (Timeline)
+            document.getElementById('module-history-count').textContent = client.interactions.length;
+            const timeline = document.getElementById('timeline-container');
+            timeline.innerHTML = '';
+
+            client.interactions.forEach((item, index) => {
+                const isLatest = index === 0;
+                const badgeClass = STATUS_STYLES[item.statusAfter] || 'bg-slate-100 text-slate-600 border-slate-200';
+
+                const div = document.createElement('div');
+                div.className = 'relative';
+                div.innerHTML = `
+                    <span class="absolute -left-[25px] top-1.5 w-3 h-3 rounded-full border-2 border-white ${
+                        isLatest ? 'bg-ameritek-600 ring-4 ring-ameritek-100' : 'bg-slate-400'
+                    }"></span>
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-800">${escapeHTML(item.type)}</span>
+                            <span class="text-[11px] text-slate-400">${formatFullDate(item.date)}</span>
+                        </div>
+                        <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${escapeHTML(item.note)}</p>
+                        <div class="pt-1 flex items-center gap-2">
+                            <span class="text-[10px] font-semibold uppercase text-slate-400">Estado:</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badgeClass}">
+                                ${escapeHTML(item.statusAfter)}
+                            </span>
+                        </div>
+                    </div>
+                `;
+                timeline.appendChild(div);
+            });
+        }
+
+        function renderProcessStepper(client) {
+            const stepper = document.getElementById('process-stepper');
+            const statusLabel = document.getElementById('module-current-status-label');
+            statusLabel.textContent = client.status;
+
+            const currentIndex = PIPELINE_STEPS.findIndex(s => s.status === client.status);
+            const isDropped = client.status === 'No Interesado';
+
+            stepper.innerHTML = PIPELINE_STEPS.map((step, idx) => {
+                let barStyle = 'bg-slate-100 text-slate-500 hover:bg-slate-200';
+                if (isDropped) {
+                    barStyle = 'bg-rose-50 text-rose-500 border border-rose-200';
+                } else if (idx < currentIndex) {
+                    barStyle = 'bg-ameritek-100 text-ameritek-800 font-semibold hover:bg-ameritek-200';
+                } else if (idx === currentIndex) {
+                    barStyle = 'bg-ameritek-600 text-white font-bold shadow-2xs';
+                }
+
+                return `
+                    <button type="button" onclick="quickChangeStage('${step.status}')" title="Cambiar a: ${step.status}" class="py-2 px-2 rounded-xl text-[11px] text-center truncate transition-all ${barStyle}">
+                        ${step.short}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function quickChangeStage(newStatus) {
+            if (!activeModuleClientId) return;
+            inlineUpdateStatus(activeModuleClientId, newStatus);
+        }
+
+        function toggleQuickForm() {
+            const form = document.getElementById('interaction-form');
+            const chevron = document.getElementById('quick-form-chevron');
+            form.classList.toggle('hidden');
+            chevron.classList.toggle('rotate-180');
+        }
+
+        function addInteraction(event) {
+            event.preventDefault();
+            if (!activeModuleClientId) return;
+
+            const clientIndex = clients.findIndex(c => c.id === activeModuleClientId);
+            if (clientIndex === -1) return;
+
+            const type = document.getElementById('interaction-type').value;
+            const newStatus = document.getElementById('interaction-status').value;
+            const note = document.getElementById('interaction-note').value.trim();
+            if (!note) return;
+
+            const now = new Date().toISOString();
+            clients[clientIndex].interactions.unshift({
+                id: 'int-' + Date.now(),
+                date: now,
+                type,
+                note,
+                statusAfter: newStatus
+            });
+            clients[clientIndex].status = newStatus;
+
+            if (isWhatsAppOrMessageType(type)) {
+                markWhatsAppWritten(clients[clientIndex], now);
+            }
+
+            saveToStorage();
+            showToast('Seguimiento guardado en el historial', 'success');
+        }
+
+        // =====================================================================
+        // 6. CREAR Y EDITAR CONTACTOS (MODAL)
+        // =====================================================================
+        function openNewClientModal() {
+            document.getElementById('modal-form-title').textContent = 'Registrar Nuevo Contacto';
+            document.getElementById('client-form').reset();
+            document.getElementById('client-id').value = '';
+            document.getElementById('client-treatment').value = 'señor';
+            document.getElementById('initial-note-container').classList.remove('hidden');
+            document.getElementById('client-initial-note').required = false;
+            document.getElementById('client-modal').classList.remove('hidden');
+        }
+
+        function editCurrentClient() {
+            const client = clients.find(c => c.id === activeModuleClientId);
+            if (!client) return;
+
+            document.getElementById('modal-form-title').textContent = 'Editar Datos del Cliente';
+            document.getElementById('client-id').value = client.id;
+            document.getElementById('client-treatment').value = normalizeTreatment(client.treatment);
+            document.getElementById('client-name').value = client.name;
+            document.getElementById('client-phone').value = client.phone;
+            document.getElementById('client-channel').value = client.channel;
+            document.getElementById('client-status').value = client.status;
+            document.getElementById('client-interest').value = client.interest;
+            document.getElementById('client-email').value = client.email || '';
+
+            document.getElementById('initial-note-container').classList.add('hidden');
+            document.getElementById('client-initial-note').required = false;
+            document.getElementById('client-modal').classList.remove('hidden');
+        }
+
+        function closeClientModal() {
+            document.getElementById('client-modal').classList.add('hidden');
+        }
+
+        function saveClient(event) {
+            event.preventDefault();
+            const id = document.getElementById('client-id').value;
+            const treatment = normalizeTreatment(document.getElementById('client-treatment').value);
+            const name = document.getElementById('client-name').value.trim();
+            const phone = document.getElementById('client-phone').value.trim();
+            const channel = document.getElementById('client-channel').value;
+            const status = document.getElementById('client-status').value;
+            const interest = document.getElementById('client-interest').value.trim();
+            const email = document.getElementById('client-email').value.trim();
+            const initialNote = document.getElementById('client-initial-note').value.trim();
+
+            if (id) {
+                const index = clients.findIndex(c => c.id === id);
+                if (index !== -1) {
+                    clients[index] = { ...clients[index], treatment, name, phone, channel, status, interest, email };
+                    showToast('Datos actualizados', 'success');
+                }
+                closeClientModal();
+                saveToStorage();
+            } else {
+                const now = new Date().toISOString();
+                const newId = 'cli-' + Date.now();
+                const noteToSave = initialNote || `Contacto registrado por ${channel}.`;
+                const newClient = sanitizeClientRecord({
+                    id: newId,
+                    treatment,
+                    name,
+                    phone,
+                    email,
+                    channel,
+                    status,
+                    interest,
+                    createdAt: now,
+                    lastWhatsAppAt: now,
+                    hasWrittenWhatsApp: false,
+                    pinnedFirstContact: true,
+                    interactions: [
+                        {
+                            id: 'int-' + Date.now(),
+                            date: now,
+                            type: channel === 'Visita a Tienda' ? 'Visita a tienda' : 'Primer contacto',
+                            note: noteToSave,
+                            statusAfter: status
+                        }
+                    ]
+                });
+                clients.unshift(newClient);
+                closeClientModal();
+                saveToStorage();
+                showToast('Contacto registrado • Priorizado arriba hasta escribirle por WA', 'success');
+            }
+        }
+
+        function openDeleteClientConfirm() {
+            const client = clients.find(c => c.id === activeModuleClientId);
+            if (!client) return;
+
+            openConfirmModal(
+                'Eliminar Contacto',
+                `¿Deseas eliminar a "${client.name}" y todo su historial?`,
+                () => {
+                    clients = clients.filter(c => c.id !== activeModuleClientId);
+                    closeContactModule();
+                    saveToStorage();
+                    showToast('Contacto eliminado', 'info');
+                }
+            );
+        }
+
+        // =====================================================================
+        // 7. EXPORTACIÓN / IMPORTACIÓN
+        // =====================================================================
+        function toggleToolsMenu() {
+            document.getElementById('tools-menu').classList.toggle('hidden');
+        }
+
+        function exportToCSV() {
+            document.getElementById('tools-menu').classList.add('hidden');
+            if (clients.length === 0) {
+                showToast('No hay datos para exportar', 'error');
+                return;
+            }
+
+            const orderedClients = sortClientsByLongestElapsed(clients);
+            const headers = ['ID', 'Tratamiento', 'Nombre', 'Telefono', 'Correo/Social', 'Canal', 'Estado', 'Producto/Interes', 'Ultimo Comentario', 'Ultima Escritura', 'Ultima Actividad'];
+            const rows = orderedClients.map(c => {
+                const last = c.interactions[0] || { note: '', date: c.createdAt };
+                const writtenTs = getLastWrittenDate(c);
+                return [
+                    c.id,
+                    `"${normalizeTreatment(c.treatment).replace(/"/g, '""')}"`,
+                    `"${(c.name || '').replace(/"/g, '""')}"`,
+                    `"${(c.phone || '').replace(/"/g, '""')}"`,
+                    `"${(c.email || '').replace(/"/g, '""')}"`,
+                    `"${(c.channel || '').replace(/"/g, '""')}"`,
+                    `"${(c.status || '').replace(/"/g, '""')}"`,
+                    `"${(c.interest || '').replace(/"/g, '""')}"`,
+                    `"${(last.note || '').replace(/"/g, '""')}"`,
+                    `"${writtenTs ? formatFullDate(new Date(writtenTs).toISOString()) : ''}"`,
+                    `"${formatFullDate(last.date)}"`
+                ].join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Ameritek_CRM_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Archivo Excel (CSV) descargado', 'success');
+        }
+
+        function exportToJSON() {
+            document.getElementById('tools-menu').classList.add('hidden');
+            const dataStr = JSON.stringify(sortClientsByLongestElapsed(clients), null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Respaldo_Ameritek_CRM_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Respaldo JSON descargado', 'success');
+        }
+
+        function importFromJSON(event) {
+            document.getElementById('tools-menu').classList.add('hidden');
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) {
+                        clients = imported.map(c => sanitizeClientRecord(c));
+                        closeContactModule();
+                        saveToStorage();
+                        showToast(`Se restauraron ${clients.length} contactos`, 'success');
+                    } else {
+                        showToast('Archivo JSON inválido', 'error');
+                    }
+                } catch (err) {
+                    showToast('Error al leer respaldo', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function openConfirmClearModal() {
+            document.getElementById('tools-menu').classList.add('hidden');
+            openConfirmModal(
+                'Vaciar Base de Datos',
+                'Se borrarán todos los clientes y seguimientos guardados. Descarga un respaldo antes si lo necesitas.',
+                () => {
+                    clients = [];
+                    closeContactModule();
+                    saveToStorage();
+                    showToast('Base de datos vaciada', 'info');
+                }
+            );
+        }
+
+        // =====================================================================
+        // 8. UTILIDADES
+        // =====================================================================
+        let confirmCallback = null;
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-action-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-slate-900 text-white border-slate-700',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-ameritek-700 text-white border-ameritek-600'
+            };
+            const icons = {
+                success: 'ph-check-circle text-emerald-400',
+                error: 'ph-warning-circle text-white',
+                info: 'ph-info text-ameritek-200'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg border text-xs font-semibold fade-in ${styles[type]}`;
+            toast.innerHTML = `<i class="ph-bold ${icons[type]} text-base"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        function getInitials(name) {
+            return name.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase() || 'AM';
+        }
+
+        function formatFullDate(isoString) {
+            if (!isoString) return '';
+            const date = new Date(isoString);
+            return date.toLocaleDateString('es-ES', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function formatRelativeDate(isoString) {
+            if (!isoString) return '';
+            const date = new Date(isoString);
+            const diffMs = Math.max(0, Date.now() - date.getTime());
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMins / 60);
+            const diffDays = Math.floor(diffHours / 24);
+
+            if (diffMins < 1) return 'Ahora';
+            if (diffMins < 60) return `Hace ${diffMins}m`;
+            if (diffHours < 24) return `Hace ${diffHours}h`;
+            if (diffDays === 1) return 'Ayer';
+            if (diffDays < 7) return `Hace ${diffDays}d`;
+            return date.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
